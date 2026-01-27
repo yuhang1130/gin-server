@@ -2,92 +2,98 @@ package config
 
 import (
 	"log"
-	"os"
-	"time"
+	"strings"
 
+	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/viper"
 )
 
 type Config struct {
-	Server   ServerConfig
-	Database DatabaseConfig
-	Redis    RedisConfig
-	JWT      JWTConfig
+	Server struct {
+		Port                string `mapstructure:"port"`
+		Mode                string `mapstructure:"mode"`
+		CorsAllowed         string `mapstructure:"cors_allowed"`
+		MaxBodySize         int64  `mapstructure:"max_body_size"`         // 最大请求体大小，单位字节
+		MaxMultipartMemory  int64  `mapstructure:"max_multipart_memory"`  // 文件上传内存阈值，单位字节，超过此大小的文件会存储在临时文件中
+		IsDev               bool   `mapstructure:"is_dev"`
+		IsQa                bool   `mapstructure:"is_qa"`
+		IsProd              bool   `mapstructure:"is_prod"`
+	} `mapstructure:"server"`
+
+	Storage struct {
+		Provider  string       `mapstructure:"provider"`   // oss, cos, s3, obs, tos
+		AccessKey string       `mapstructure:"access_key"` // 访问密钥
+		SecretKey string       `mapstructure:"secret_key"` // 密钥
+		Region    string       `mapstructure:"region"`     // 区域
+		Public    BucketConfig `mapstructure:"public"`     // 公有桶配置
+		Private   BucketConfig `mapstructure:"private"`    // 私有桶配置
+	} `mapstructure:"storage"`
 }
 
-type ServerConfig struct {
-	Port string
-	Env  string
+// BucketConfig 存储桶配置
+type BucketConfig struct {
+	Endpoint   string `mapstructure:"endpoint"`    // 服务端点
+	BucketName string `mapstructure:"bucket_name"` // 存储桶名称
+	BasePath   string `mapstructure:"base_path"`   // 基础路径前缀
 }
 
-type DatabaseConfig struct {
-	Host            string
-	Port            string
-	User            string
-	Password        string
-	Name            string
-	MaxIdleConns    int
-	MaxOpenConns    int
-	ConnMaxLifetime time.Duration
-}
+func LoadConfig() (*Config, error) {
+	viper.SetConfigName("config")
+	viper.SetConfigType("yaml")
+	viper.AddConfigPath("./config")
+	viper.AddConfigPath("/etc/app/config")
+	viper.AddConfigPath("$HOME/.app/config")
 
-type RedisConfig struct {
-	Addr        string
-	Password    string
-	DB          int
-	PoolSize    int
-	IdleTimeout time.Duration
-}
-
-type JWTConfig struct {
-	SecretKey          string
-	AccessTokenExpire  time.Duration
-	RefreshTokenExpire time.Duration
-}
-
-func Load() *Config {
-	viper.SetConfigFile("config/config.yaml")
+	// 读取环境变量
 	viper.AutomaticEnv()
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 
 	if err := viper.ReadInConfig(); err != nil {
-		log.Fatalf("Error reading config file: %s", err)
+		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
+			log.Println("No config file found, using environment variables")
+		} else {
+			return nil, err
+		}
 	}
 
-	// 优先使用环境变量覆盖
-	viper.SetDefault("JWT_SECRET_KEY", os.Getenv("JWT_SECRET_KEY"))
+	// 监听配置文件变化
+	viper.OnConfigChange(func(e fsnotify.Event) {
+		log.Println("Config file changed:", e.Name)
+	})
+	viper.WatchConfig()
 
-	cfg := &Config{
-		Server: ServerConfig{
-			Port: viper.GetString("server.port"),
-			Env:  viper.GetString("server.env"),
-		},
-		Database: DatabaseConfig{
-			Host:            viper.GetString("database.host"),
-			Port:            viper.GetString("database.port"),
-			User:            viper.GetString("database.user"),
-			Password:        viper.GetString("database.password"),
-			Name:            viper.GetString("database.name"),
-			MaxIdleConns:    viper.GetInt("database.max_idle_conns"),
-			MaxOpenConns:    viper.GetInt("database.max_open_conns"),
-			ConnMaxLifetime: viper.GetDuration("database.conn_max_lifetime") * time.Second,
-		},
-		Redis: RedisConfig{
-			Addr:        viper.GetString("redis.addr"),
-			Password:    viper.GetString("redis.password"),
-			DB:          viper.GetInt("redis.db"),
-			PoolSize:    viper.GetInt("redis.pool_size"),
-			IdleTimeout: viper.GetDuration("redis.idle_timeout") * time.Second,
-		},
-		JWT: JWTConfig{
-			SecretKey:          viper.GetString("jwt.secret_key"),
-			AccessTokenExpire:  viper.GetDuration("jwt.access_token_expire") * time.Hour,
-			RefreshTokenExpire: viper.GetDuration("jwt.refresh_token_expire") * time.Hour,
-		},
+	var config Config
+	if err := viper.Unmarshal(&config); err != nil {
+		return nil, err
 	}
 
-	if cfg.JWT.SecretKey == "" {
-		log.Fatal("JWT secret key is required")
-	}
+	// 设置默认值
+	setDefaults(&config)
+	// log.Printf("Parse Config Success. %+v \n", config)
 
-	return cfg
+	return &config, nil
+}
+
+func setDefaults(config *Config) {
+	if config.Server.Port == "" {
+		config.Server.Port = "8080"
+	}
+	if config.Server.Mode == "" {
+		config.Server.Mode = "dev"
+	}
+	if config.Server.MaxBodySize == 0 {
+		config.Server.MaxBodySize = 50 * 1024 * 1024 // 默认 50MB
+	}
+	if config.Server.MaxMultipartMemory == 0 {
+		config.Server.MaxMultipartMemory = 10 * 1024 * 1024 // 默认 10MB，超过此大小的文件会存储在临时文件中
+	}
+	switch config.Server.Mode {
+	case "debug", "dev":
+		config.Server.IsDev = true
+	case "qa":
+		config.Server.IsQa = true
+	case "production":
+		config.Server.IsProd = true
+	}
+	// 其他默认值设置...
 }

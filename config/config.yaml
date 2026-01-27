@@ -1,25 +1,23 @@
 server:
-  port: "8080"
-  env: "debug"
+  port: "8090"
+  mode: "debug"
+  cors_allowed: "*"
+  max_multipart_memory: 10485760  # 10MB，超过此大小的文件会存储在临时文件中而不是内存
 
-database:
-  host: "127.0.0.1"
-  port: "3306"
-  user: "root"
-  password: "mysql123"
-  name: "gin_db"
-  max_idle_conns: 10
-  max_open_conns: 100
-  conn_max_lifetime: 3600
+storage:
+  provider: "tos"                          # 存储提供商: oss/cos/s3/obs/tos
+  access_key: "xxx"            # 访问密钥
+  secret_key: "xxxx=="            # 密钥
+  region: "cn-guangzhou"                    # 区域
 
-redis:
-  addr: "127.0.0.1:6379"
-  password: ""
-  db: 1
-  pool_size: 20
-  idle_timeout: 300
+  # 公有桶配置
+  public:
+    endpoint: "xxx.com"             # 公有桶服务端点
+    bucket_name: "xxx-qa-public"        # 公有桶名称
+    base_path: "uploads"                   # 基础路径（可选）
 
-jwt:
-  secret_key: "sb3MRHerqNjqjOp0xgAPQPCl6HF3dy5z"
-  access_token_expire: 24 # hours
-  refresh_token_expire: 168 # hours (7 days)
+  # 私有桶配置
+  private:
+    endpoint: "xxx.com"             # 私有桶服务端点
+    bucket_name: "xxx-qa-private"       # 私有桶名称
+    base_path: "uploads"                   # 基础路径（可选）

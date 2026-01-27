@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloud-storage
+  namespace: test-namespace
+  annotations:
+    # 1. 使用新格式指定 IngressClass
+    kubernetes.io/ingress.class: nginx
+    # 2. 生产环境必须配置 TLS
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # 3. 安全加固的代理配置
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"  # 按需调整
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+    nginx.ingress.kubernetes.io/client-body-buffer-size: "8k"
+    # 4. CORS 等安全配置（如有需要）
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+spec:
+  # 新 API 推荐使用 ingressClassName
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - cloud-storage.baidu.com
+    secretName: cloud-storage.baidu.com-tls
+  rules:
+  - host: cloud-storage.baidu.com
+    http:
+      paths:
+      - pathType: Prefix
+        path: /
+        backend:
+          service:
+            name: cloud-storage
+            port:
+              number: 80
