@@ -1,4 +1,4 @@
-# gin-server - 多云存储适配服务
+# ☁️ cloud-storage-adapter - 多云存储适配服务
 
 [![Go](https://img.shields.io/badge/Go-1.25.4-blue.svg)](https://golang.org)
 [![Gin](https://img.shields.io/badge/Gin-v1.11.0-green.svg)](https://gin-gonic.com)
@@ -28,7 +28,7 @@
 
 ### 1. 安装依赖
 ```bash
-make setup
+make install
 ```
 
 ### 2. 配置服务
@@ -65,7 +65,7 @@ make run
 
 ### 上传文件
 ```bash
-curl -X POST \n  http://localhost:8080/api/v1/files/upload \n  -F "file=@example.jpg" \n  -F "folder=images" \n  -F "bucket_type=public"
+curl -X POST \n  http://localhost:8090/api/v1/files/upload \n  -F "file=@example.jpg" \n  -F "folder=images" \n  -F "bucket_type=public"
 ```
 
 响应示例：
@@ -87,7 +87,7 @@ curl -X POST \n  http://localhost:8080/api/v1/files/upload \n  -F "file=@example
 
 ### 获取存储信息
 ```bash
-curl http://localhost:8080/api/v1/files/info
+curl http://localhost:8090/api/v1/files/info
 ```
 
 ## ⚙️ 配置说明
